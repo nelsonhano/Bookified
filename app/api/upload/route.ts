@@ -8,7 +8,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         const body = (await request.json()) as HandleUploadBody;
 
         const jsonResponse = await handleUpload({
-            token: process.env.bookified_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN,
+            token: process.env.BOOK_READ_WRITE_TOKEN || process.env.bookified_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN,
             body,
             request,
             onBeforeGenerateToken: async () => {
@@ -31,14 +31,19 @@ export async function POST(request: Request): Promise<NextResponse> {
                     tokenPayload: JSON.stringify({ userId })
                 }
             },
-            onUploadCompleted: async ({ blob, tokenPayload }) => {
-                console.log('File uploaded to blob: ', blob.url)
+            ...(process.env.VERCEL_BLOB_CALLBACK_URL || process.env.VERCEL_URL
+                ? {
+                      onUploadCompleted: async ({ blob, tokenPayload }) => {
+                          console.log('File uploaded to blob: ', blob.url)
 
-                const payload = tokenPayload ? JSON.parse(tokenPayload): null
-                const userId = payload?.userId;
+                          const payload = tokenPayload ? JSON.parse(tokenPayload) : null;
+                          const userId = payload?.userId;
+                          void userId;
 
-                // TODO: PostHog
-            }
+                          // TODO: PostHog
+                      },
+                  }
+                : {}),
         });
 
         return NextResponse.json(jsonResponse)

@@ -22,6 +22,7 @@ import {upload} from "@vercel/blob/client";
 
 const UploadForm = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [uploadStatus, setUploadStatus] = useState<string>('');
     const [isMounted, setIsMounted] = useState(false);
     const { userId } = useAuth();
     const router = useRouter()
@@ -47,6 +48,7 @@ const UploadForm = () => {
         }
 
         setIsSubmitting(true);
+        setUploadStatus('Checking if book already exists...');
 
         // PostHog -> Track Book Uploads...
 
@@ -63,6 +65,7 @@ const UploadForm = () => {
             const fileTitle = data.title.replace(/\s+/g, '-').toLowerCase();
             const pdfFile = data.pdfFile;
 
+            setUploadStatus('Parsing PDF and extracting text...');
             const parsedPDF = await parsePDFFile(pdfFile);
 
             if(parsedPDF.content.length === 0) {
@@ -70,13 +73,18 @@ const UploadForm = () => {
                 return;
             }
 
+            setUploadStatus('Uploading PDF to storage (0%)...');
             const uploadedPdfBlob = await upload(fileTitle, pdfFile, {
                 access: 'public',
                 handleUploadUrl: '/api/upload',
-                contentType: 'application/pdf'
+                contentType: 'application/pdf',
+                onUploadProgress: ({ percentage }) => {
+                    setUploadStatus(`Uploading PDF to storage (${Math.round(percentage)}%)...`);
+                },
             });
 
             let coverUrl: string;
+            setUploadStatus('Uploading cover image...');
 
             if(data.coverImage) {
                 const coverFile = data.coverImage;
@@ -98,6 +106,7 @@ const UploadForm = () => {
                 coverUrl = uploadedCoverBlob.url;
             }
 
+            setUploadStatus('Creating book record...');
             const book = await createBook({
                 clerkId: userId,
                 title: data.title,
@@ -124,6 +133,7 @@ const UploadForm = () => {
                 return;
             }
 
+            setUploadStatus(`Saving ${parsedPDF.content.length} book segments...`);
             const segments = await saveBookSegments(book.data._id, userId, parsedPDF.content);
 
             if(!segments.success) {
@@ -131,14 +141,16 @@ const UploadForm = () => {
                 throw new Error("Failed to save book segments");
             }
 
+            setUploadStatus('Done! Redirecting to library...');
             form.reset();
             router.push('/');
         } catch (error) {
             console.error(error);
 
-            toast.error("Failed to upload book. Please try again later.");
+            toast.error(error instanceof Error ? error.message : "Failed to upload book. Please try again later.");
         } finally {
             setIsSubmitting(false);
+            setUploadStatus('');
         }
     };
 
@@ -146,7 +158,7 @@ const UploadForm = () => {
 
     return (
         <>
-            {isSubmitting && <LoadingOverlay />}
+            {isSubmitting && <LoadingOverlay status={uploadStatus} />}
 
             <div className="new-book-wrapper">
                 <Form {...form}>
