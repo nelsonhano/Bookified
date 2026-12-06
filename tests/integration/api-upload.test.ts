@@ -4,8 +4,8 @@ import { POST } from '@/app/api/upload/route';
 
 describe('Integration: /api/upload Route Handler', () => {
     it('returns 401 Unauthorized when user is not authenticated', async () => {
-        const originalToken = process.env.BLOB_READ_WRITE_TOKEN;
-        process.env.BLOB_READ_WRITE_TOKEN = 'vercel_blob_rw_fake_token_for_testing';
+        const originalToken = process.env.BOOK_READ_WRITE_TOKEN;
+        process.env.BOOK_READ_WRITE_TOKEN = 'vercel_blob_rw_fake_token_for_testing';
 
         try {
             const uploadPayload = {
@@ -31,9 +31,9 @@ describe('Integration: /api/upload Route Handler', () => {
             assert.deepStrictEqual(data, { error: 'Unauthorized' });
         } finally {
             if (originalToken) {
-                process.env.BLOB_READ_WRITE_TOKEN = originalToken;
+                process.env.BOOK_READ_WRITE_TOKEN = originalToken;
             } else {
-                delete process.env.BLOB_READ_WRITE_TOKEN;
+                delete process.env.BOOK_READ_WRITE_TOKEN;
             }
         }
     });

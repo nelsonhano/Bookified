@@ -344,7 +344,7 @@ NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL=/
 MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.xxxxx.mongodb.net/bookified?retryWrites=true&w=majority
 
 # Vercel Blob Storage
-BLOB_READ_WRITE_TOKEN=vercel_blob_rw_...
+BOOK_READ_WRITE_TOKEN=vercel_blob_rw_...
 
 # Vapi Voice Assistant
 NEXT_PUBLIC_VAPI_API_KEY=your_vapi_public_key
