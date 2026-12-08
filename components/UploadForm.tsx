@@ -55,6 +55,10 @@ const UploadForm = () => {
         try {
             const existsCheck = await checkBookExists(data.title);
 
+            if (existsCheck.error) {
+                throw new Error(typeof existsCheck.error === 'string' ? existsCheck.error : 'Failed to check existing books');
+            }
+
             if(existsCheck.exists && existsCheck.book) {
                 toast.info("Book with same title already exists.");
                 form.reset()
@@ -74,7 +78,7 @@ const UploadForm = () => {
             }
 
             setUploadStatus('Uploading PDF to storage (0%)...');
-            const uploadedPdfBlob = await upload(fileTitle, pdfFile, {
+            const uploadedPdfBlob = await upload(`${fileTitle}.pdf`, pdfFile, {
                 access: 'public',
                 handleUploadUrl: '/api/upload',
                 contentType: 'application/pdf',
@@ -91,7 +95,7 @@ const UploadForm = () => {
                 const uploadedCoverBlob = await upload(`${fileTitle}_cover.png`, coverFile, {
                     access: 'public',
                     handleUploadUrl: '/api/upload',
-                    contentType: coverFile.type
+                    contentType: coverFile.type || 'image/png'
                 });
                 coverUrl = uploadedCoverBlob.url;
             } else {
