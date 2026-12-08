@@ -1,7 +1,7 @@
 'use client';
 
-import {Mic, MicOff} from "lucide-react";
-import useVapi from "@/hooks/useVapi";
+import {Mic, MicOff, Coffee} from "lucide-react";
+import useVapi, {missingVapiEnvVars} from "@/hooks/useVapi";
 import {IBook} from "@/types";
 import Image from "next/image";
 import Transcript from "@/components/Transcript";
@@ -11,7 +11,7 @@ import {useRouter} from "next/navigation";
 import {useEffect} from "react";
 
 const VapiControls = ({ book }: { book: IBook }) => {
-    const { status, isActive, messages, currentMessage, currentUserMessage, duration, start, stop, clearError, limitError, isBillingError, maxDurationSeconds } = useVapi(book)
+    const { status, isActive, messages, currentMessage, currentUserMessage, duration, start, stop, clearError, limitError, isBillingError, maxDurationSeconds, isConfigured } = useVapi(book)
     const router = useRouter();
 
     useEffect(() => {
@@ -33,6 +33,7 @@ const VapiControls = ({ book }: { book: IBook }) => {
     };
 
     const getStatusDisplay = () => {
+        if (!isConfigured) return { label: 'Voice resting', color: 'vapi-status-dot-connecting' };
         switch (status) {
             case 'connecting': return { label: 'Connecting...', color: 'vapi-status-dot-connecting' };
             case 'starting': return { label: 'Starting...', color: 'vapi-status-dot-starting' };
@@ -65,8 +66,10 @@ const VapiControls = ({ book }: { book: IBook }) => {
                             )}
                             <button
                                 onClick={isActive ? stop : start}
-                                disabled={status === 'connecting'}
-                                className={`vapi-mic-btn shadow-md !w-[60px] !h-[60px] z-10 ${isActive ? 'vapi-mic-btn-active' : 'vapi-mic-btn-inactive'}`}
+                                disabled={!isConfigured || status === 'connecting'}
+                                aria-label={isConfigured ? (isActive ? 'End voice chat' : 'Start voice chat') : 'Voice chat is unavailable right now'}
+                                title={isConfigured ? undefined : 'Voice chat is taking a short break'}
+                                className={`vapi-mic-btn shadow-md !w-[60px] !h-[60px] z-10 ${isActive ? 'vapi-mic-btn-active' : 'vapi-mic-btn-inactive'} ${!isConfigured ? 'opacity-50 cursor-not-allowed' : ''}`}
                             >
                                 {isActive ? (
                                     <Mic className="size-7 text-white" />
@@ -103,6 +106,33 @@ const VapiControls = ({ book }: { book: IBook }) => {
                         </div>
                     </div>
                 </div>
+
+                {!isConfigured && (
+                    <div
+                        role="status"
+                        className="flex items-start gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:p-6"
+                    >
+                        <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-amber-100">
+                            <Coffee className="size-5 text-amber-700" />
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                            <h2 className="font-serif text-lg font-semibold text-[#212a3b]">
+                                Your reading buddy is on a quick coffee break
+                            </h2>
+                            <p className="text-[#3d485e] leading-relaxed">
+                                Voice chat for <span className="font-medium">{book.title}</span> isn&apos;t
+                                available just yet. Nothing&apos;s wrong with your book, it&apos;s safe and
+                                sound. Check back in a little while and we&apos;ll be ready to talk it through
+                                with you.
+                            </p>
+                            {process.env.NODE_ENV === 'development' && (
+                                <p className="mt-2 rounded-lg bg-white/70 px-3 py-2 font-mono text-xs text-amber-800">
+                                    Dev tip: add {missingVapiEnvVars.join(' and ')} to .env.local, then restart the dev server.
+                                </p>
+                            )}
+                        </div>
+                    </div>
+                )}
 
             <div className="vapi-transcript-wrapper">
                 <div className="transcript-container min-h-[400px]">
