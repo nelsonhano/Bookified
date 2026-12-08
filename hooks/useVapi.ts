@@ -27,13 +27,19 @@ const TIMER_INTERVAL_MS = 1000;
 const SECONDS_PER_MINUTE = 60;
 const TIME_WARNING_THRESHOLD = 60; // Show warning when this many seconds remain
 
-let vapi: InstanceType<typeof Vapi>;
-function getVapi() {
+// Voice chat needs both the Vapi public key and an assistant ID.
+// When either is missing we degrade gracefully instead of crashing the page.
+export const missingVapiEnvVars = [
+    !VAPI_API_KEY && 'NEXT_PUBLIC_VAPI_API_KEY',
+    !ASSISTANT_ID && 'NEXT_PUBLIC_ASSISTANT_ID',
+].filter(Boolean) as string[];
+export const isVapiConfigured = missingVapiEnvVars.length === 0;
+
+let vapi: InstanceType<typeof Vapi> | null = null;
+function getVapi(): InstanceType<typeof Vapi> | null {
+    if (!isVapiConfigured) return null;
     if (!vapi) {
-        if (!VAPI_API_KEY) {
-            throw new Error('NEXT_PUBLIC_VAPI_API_KEY environment variable is not set');
-        }
-        vapi = new Vapi(VAPI_API_KEY);
+        vapi = new Vapi(VAPI_API_KEY!);
     }
     return vapi;
 }
@@ -82,7 +88,7 @@ export function useVapi(book: IBook) {
 
                         // Check duration limit
                         if (newDuration >= maxDurationRef.current) {
-                            getVapi().stop();
+                            getVapi()?.stop();
                             setLimitError(
                                 `Session time limit (${Math.floor(
                                     maxDurationRef.current / SECONDS_PER_MINUTE,
@@ -205,15 +211,18 @@ export function useVapi(book: IBook) {
             },
         };
 
+        const client = getVapi();
+        if (!client) return; // Voice not configured — nothing to listen to
+
         // Register all handlers
         Object.entries(handlers).forEach(([event, handler]) => {
-            getVapi().on(event as keyof typeof handlers, handler as () => void);
+            client.on(event as keyof typeof handlers, handler as () => void);
         });
 
         return () => {
             // End active session on unmount
             if (sessionIdRef.current) {
-                getVapi().stop();
+                client.stop();
                 endVoiceSession(sessionIdRef.current, durationRef.current).catch((err) =>
                     console.error('Failed to end voice session on unmount:', err),
                 );
@@ -221,13 +230,17 @@ export function useVapi(book: IBook) {
             }
             // Cleanup handlers
             Object.entries(handlers).forEach(([event, handler]) => {
-                getVapi().off(event as keyof typeof handlers, handler as () => void);
+                client.off(event as keyof typeof handlers, handler as () => void);
             });
             if (timerRef.current) clearInterval(timerRef.current);
         };
     }, []);
 
     const start = useCallback(async () => {
+        const client = getVapi();
+        // Bail before creating a session record if voice isn't set up
+        if (!client) return;
+
         if (!userId) {
             setLimitError('Please sign in to start a voice session.');
             return;
@@ -254,7 +267,7 @@ export function useVapi(book: IBook) {
 
             const firstMessage = `Hey, good to meet you. Quick question before we dive in - have you actually read ${book.title} yet, or are we starting fresh?`;
 
-            await getVapi().start(ASSISTANT_ID, {
+            await client.start(ASSISTANT_ID, {
                 firstMessage,
                 variableValues: {
                     title: book.title,
@@ -280,7 +293,7 @@ export function useVapi(book: IBook) {
 
     const stop = useCallback(() => {
         isStoppingRef.current = true;
-        getVapi().stop();
+        getVapi()?.stop();
     }, []);
 
     const clearError = useCallback(() => {
@@ -313,6 +326,7 @@ export function useVapi(book: IBook) {
         isBillingError,
         maxDurationSeconds,
         clearError,
+        isConfigured: isVapiConfigured,
         // maxDurationSeconds,
         // remainingSeconds,
         // showTimeWarning,

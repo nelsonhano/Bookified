@@ -16,7 +16,13 @@ export async function POST(request: Request): Promise<NextResponse> {
                 try {
                     const authResult = await auth();
                     userId = authResult?.userId || null;
-                } catch {
+                    if (!userId) {
+                        console.warn('Upload auth returned no userId', {
+                            sessionId: authResult?.sessionId ?? null,
+                        });
+                    }
+                } catch (authError) {
+                    console.error('Upload auth() error:', authError);
                     userId = null;
                 }
 
